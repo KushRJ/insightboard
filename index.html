@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>InsightBoard — reporting automation in your browser</title>
+  <meta name="description" content="Upload a CSV and get profiling, KPIs, a forecast, anomaly detection, segment breakdowns and a Markdown report. Statistics run entirely in your browser — no server, no API keys.">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to dashboard</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="30" height="30"><rect width="32" height="32" rx="7" fill="#121a2a"/><path d="M6 22 L13 14 L18 18 L26 8" stroke="#5b9dff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="26" cy="8" r="3" fill="#fbbf24"/></svg>
+        </span>
+        <div>
+          <p class="brand-name">InsightBoard</p>
+          <p class="brand-sub">Analytics &amp; reporting automation</p>
+        </div>
+      </div>
+      <nav aria-label="Project links">
+        <a href="https://github.com/KushRJ/insightboard">GitHub</a>
+        <a href="https://kushrj.github.io">Portfolio</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <section class="hero" aria-labelledby="page-title">
+      <h1 id="page-title">The daily report, <span class="grad">automated.</span></h1>
+      <p class="lede">
+        Drop in a CSV and InsightBoard profiles it, builds KPI cards, charts the trend with a
+        linear-regression forecast, flags z-score anomalies, breaks the metric down by segment,
+        writes template-generated insights and exports a Markdown report — the same class of
+        pipeline that eliminates manual daily reporting in production, running here at zero cost.
+      </p>
+      <p class="badges">
+        <span class="badge badge-accent">Statistics in your browser — no server, no API keys</span>
+        <span class="badge">Your data never leaves this tab</span>
+        <span class="badge">No build step · vanilla JS</span>
+      </p>
+    </section>
+
+    <section class="panel" aria-labelledby="data-heading">
+      <div class="panel-head">
+        <h2 id="data-heading">1 · Data</h2>
+        <p id="dataset-status" class="muted" role="status">Loading the bundled sample dataset…</p>
+      </div>
+
+      <div class="data-grid">
+        <div>
+          <label for="csv-file">Upload a CSV file</label>
+          <input type="file" id="csv-file" accept=".csv,text/csv">
+          <p class="hint">Needs a header row, one date column and at least one numeric column. Parsed locally — nothing is uploaded anywhere.</p>
+          <button type="button" id="load-sample" class="btn btn-ghost">Reload bundled sample data</button>
+        </div>
+        <div>
+          <label for="csv-paste">…or paste CSV text</label>
+          <textarea id="csv-paste" rows="6" spellcheck="false"
+            placeholder="date,region,orders,revenue&#10;2026-12-01,North,412,35432&#10;2026-12-02,North,398,33910"></textarea>
+          <button type="button" id="parse-paste" class="btn">Analyse pasted CSV</button>
+        </div>
+      </div>
+
+      <p id="error-box" class="error" role="alert" hidden></p>
+
+      <form class="controls" id="controls" aria-label="Analysis settings">
+        <div class="control">
+          <label for="date-col">Date column</label>
+          <select id="date-col"></select>
+        </div>
+        <div class="control">
+          <label for="metric-col">Metric column</label>
+          <select id="metric-col"></select>
+        </div>
+        <div class="control">
+          <label for="segment-col">Segment column</label>
+          <select id="segment-col"></select>
+        </div>
+        <div class="control">
+          <label for="agg">Aggregation</label>
+          <select id="agg">
+            <option value="sum" selected>Sum per day</option>
+            <option value="mean">Mean per day</option>
+          </select>
+        </div>
+        <div class="control">
+          <label for="forecast-periods">Forecast</label>
+          <select id="forecast-periods">
+            <option value="0">Off</option>
+            <option value="7">Next 7 days</option>
+            <option value="14" selected>Next 14 days</option>
+            <option value="30">Next 30 days</option>
+          </select>
+        </div>
+        <div class="control">
+          <label for="anomaly-threshold">Anomaly threshold (z)</label>
+          <select id="anomaly-threshold">
+            <option value="2">2.0 — sensitive</option>
+            <option value="2.5" selected>2.5 — balanced</option>
+            <option value="3">3.0 — strict</option>
+          </select>
+        </div>
+        <div class="control control-check">
+          <input type="checkbox" id="show-ma" checked>
+          <label for="show-ma">7-day moving average</label>
+        </div>
+      </form>
+    </section>
+
+    <section aria-labelledby="kpi-heading">
+      <h2 id="kpi-heading" class="section-title">2 · Key figures</h2>
+      <div id="kpi-cards" class="kpi-grid" aria-live="polite"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="chart-heading">
+      <div class="panel-head">
+        <h2 id="chart-heading">3 · Trend, forecast &amp; anomalies</h2>
+        <ul class="legend" aria-label="Chart legend">
+          <li><span class="swatch swatch-line" aria-hidden="true"></span>Actual</li>
+          <li><span class="swatch swatch-ma" aria-hidden="true"></span>Moving average</li>
+          <li><span class="swatch swatch-forecast" aria-hidden="true"></span>Forecast (linear regression)</li>
+          <li><span class="swatch swatch-anomaly" aria-hidden="true"></span>Anomaly</li>
+        </ul>
+      </div>
+      <canvas id="trend-chart" role="img" aria-label="Time-series chart of the selected metric"></canvas>
+      <p id="chart-summary" class="muted"></p>
+      <details>
+        <summary>Chart data as a table (accessible alternative)</summary>
+        <div class="table-scroll">
+          <table id="series-table">
+            <caption class="sr-only">Daily values, moving average and anomaly flags</caption>
+            <thead><tr><th scope="col">Date</th><th scope="col">Value</th><th scope="col">7-day MA</th><th scope="col">Anomaly</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <div class="two-col">
+      <section class="panel" aria-labelledby="segment-heading">
+        <h2 id="segment-heading">4 · Segment breakdown</h2>
+        <canvas id="segment-chart" role="img" aria-label="Bar chart of the metric by segment"></canvas>
+        <div class="table-scroll">
+          <table id="segment-table">
+            <caption class="sr-only">Metric totals by segment</caption>
+            <thead><tr><th scope="col">Segment</th><th scope="col">Value</th><th scope="col">Share</th><th scope="col">Rows</th><th scope="col">Avg / row</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p id="segment-empty" class="empty" hidden>No categorical column available for a segment breakdown. Add a column like <code>region</code> or <code>channel</code> to your CSV.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="anomaly-heading">
+        <h2 id="anomaly-heading">5 · Anomalies</h2>
+        <p class="muted">Days whose value sits at least the selected number of standard deviations (z-score) from the mean.</p>
+        <div class="table-scroll">
+          <table id="anomaly-table">
+            <caption class="sr-only">Detected anomaly days</caption>
+            <thead><tr><th scope="col">Date</th><th scope="col">Value</th><th scope="col">z-score</th><th scope="col">Direction</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p id="anomaly-empty" class="empty" hidden>No anomalies above this threshold. Lower the threshold to 2.0 for a more sensitive scan.</p>
+      </section>
+    </div>
+
+    <section class="panel" aria-labelledby="insights-heading">
+      <div class="panel-head">
+        <h2 id="insights-heading">6 · Auto-generated insights</h2>
+        <span class="badge">Template-generated from the statistics above — no LLM</span>
+      </div>
+      <ul id="insights-list" class="insights" aria-live="polite"></ul>
+      <div class="actions">
+        <button type="button" id="download-report" class="btn btn-primary">Download Markdown report</button>
+        <button type="button" id="copy-summary" class="btn">Copy summary</button>
+        <span id="copy-status" class="muted" role="status"></span>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="profile-heading">
+      <h2 id="profile-heading">7 · Column profile</h2>
+      <p class="muted">Automatic profiling of every column: inferred type, missing values, uniques and distribution stats.</p>
+      <div class="table-scroll">
+        <table id="profile-table">
+          <caption class="sr-only">Profile of each column in the dataset</caption>
+          <thead>
+            <tr>
+              <th scope="col">Column</th><th scope="col">Type</th><th scope="col">Missing</th>
+              <th scope="col">Unique</th><th scope="col">Min</th><th scope="col">Max</th>
+              <th scope="col">Mean</th><th scope="col">Median</th><th scope="col">Std</th><th scope="col">Top values / range</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel method" aria-labelledby="method-heading">
+      <h2 id="method-heading">How it works — honestly</h2>
+      <div class="method-grid">
+        <div>
+          <h3>What this is</h3>
+          <p>Classical statistics in vanilla JavaScript: a hand-written CSV parser, descriptive
+          profiling, ordinary least-squares regression for the forecast, trailing moving averages
+          and z-score anomaly detection. Insights are deterministic templates filled with those
+          numbers — there is no LLM and no server behind this page.</p>
+        </div>
+        <div>
+          <h3>Privacy</h3>
+          <p>Files are read with the browser File API and analysed in memory. Nothing is sent over
+          the network, stored, or tracked. Refreshing the page forgets your data.</p>
+        </div>
+        <div>
+          <h3>Production upgrade path</h3>
+          <p>In production this becomes a scheduled pipeline (Airflow/cron → warehouse → Grafana or
+          BI dashboards) with data-quality checks, alerting on anomalies, and — where it earns its
+          keep — LLM-written narrative grounded in the same computed statistics. That is the pattern
+          behind reporting automation that removes 100% of daily manual reporting.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p>Built by <a href="https://kushrj.github.io">Kush Jain</a> · Data Scientist — GenAI, search/NLP, reporting automation.</p>
+      <p><a href="https://github.com/KushRJ/insightboard">Source on GitHub</a> · MIT licensed</p>
+    </div>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
