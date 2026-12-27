@@ -91,9 +91,6 @@ insightboard/
 │   └── app.js                  # DOM wiring, state, export
 ├── tests/
 │   └── analytics-core.test.js  # node --test unit tests
-└── .github/workflows/
-    ├── ci.yml                  # run tests on push / PR
-    └── pages.yml               # deploy to GitHub Pages
 ```
 
 ## Run locally
@@ -116,18 +113,15 @@ node --test
 24 tests cover the CSV parser (quoted commas, embedded newlines, escaped quotes, CRLF/BOM,
 ragged rows, error cases), type inference, profiling, aggregation, regression against known
 slope/intercept, forecasting, moving averages, planted-outlier anomaly detection, period
-change, insights, the Markdown report and sample-data determinism. CI runs the same command
-on every push and pull request.
+change, insights, the Markdown report and sample-data determinism. 
 
 ## Deploy to GitHub Pages
 
-The included `.github/workflows/pages.yml` deploys the static site automatically:
+GitHub Pages serves the repository root directly:
 
-1. Push this repository to GitHub.
-2. In **Settings → Pages**, set **Source** to **GitHub Actions**.
-3. Push to `main` — the workflow uploads the site with `actions/upload-pages-artifact` and
-   publishes it with `actions/deploy-pages` (permissions: `pages: write`, `id-token: write`,
-   environment: `github-pages`).
+1. In **Settings → Pages**, set **Source** to **Deploy from a branch**.
+2. Choose branch `main`, folder `/ (root)`, and save.
+3. Every push to `main` republishes the site automatically.
 
 Hosting cost: **£0**. There is no backend, database or API key to pay for or leak.
 
